@@ -159,7 +159,7 @@ button:active{transform:scale(.96)}
 
 <style>
 #cam{width:100%;display:flex;flex-direction:column;gap:6px;align-items:stretch}
-#view{width:100%;max-height:calc(100dvh - 420px);min-height:200px;object-fit:contain;background:#0d1112;border:2px solid rgba(242,239,229,.4);border-radius:6px 10px 7px 9px;touch-action:manipulation}
+#view{touch-action:none;width:100%;max-height:calc(100dvh - 420px);min-height:200px;object-fit:contain;background:#0d1112;border:2px solid rgba(242,239,229,.4);border-radius:6px 10px 7px 9px}
 #cstat{text-align:center;color:var(--gold);min-height:26px}
 .cbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .cbar button{font-size:19px;padding:2px 12px}
@@ -468,12 +468,27 @@ function toast(msg,withUndo){
 
 const cam={on:false,mode:false,H:null,Hi:null,cal:null,calPts:null,auto:false,await:false,thr:28,lt:0,ss:0,drift:0};
 const DST=[[0,-170],[170,0],[0,170],[-170,0]];
-const CALTXT=['Tippe auf den äußeren Double-Rand mittig über der 20','… jetzt mittig rechts bei der 6','… jetzt mittig unten bei der 3','… und mittig links bei der 11'];
+const CALTXT=['Tippe auf den äußeren Double-Rand mittig an der 20 – Finger halten und schieben, die Lupe hilft','… jetzt an der 6','… jetzt an der 3','… und an der 11'];
 function gauss(A,b){const n=8;for(let i=0;i<n;i++){let m=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}const x=Array(n);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
 function homog(src,dst){const A=[],b=[];for(let i=0;i<4;i++){const[x,y]=src[i],[X,Y]=dst[i];A.push([x,y,1,0,0,0,-x*X,-y*X]);b.push(X);A.push([0,0,0,x,y,1,-x*Y,-y*Y]);b.push(Y)}return[...gauss(A,b),1]}
 const ap=(H,x,y)=>{const w=H[6]*x+H[7]*y+H[8];return[(H[0]*x+H[1]*y+H[2])/w,(H[3]*x+H[4]*y+H[5])/w]};
-function setCal(pts){cam.cal=pts;cam.H=homog(pts,DST);cam.Hi=homog(DST,pts);cam.mask=null;cam.ref=null}
-try{const c=JSON.parse(localStorage.getItem('kreide-cal')||'null');if(c&&c.length==4)setCal(c)}catch(e){}
+function estimateFoot(pts,a){
+  try{
+    const P=pts.map(([u,v])=>[(u-.5)*a,v-.5]),Hb=homog(DST,P);
+    const h1=[Hb[0],Hb[3],Hb[6]],h2=[Hb[1],Hb[4],Hb[7]],h3=[Hb[2],Hb[5],Hb[8]];
+    const da=h1[2]*h2[2],db=h2[2]*h2[2]-h1[2]*h1[2];
+    const f2=Math.abs(da)>=Math.abs(db)?-(h1[0]*h2[0]+h1[1]*h2[1])/da:((h1[0]*h1[0]+h1[1]*h1[1])-(h2[0]*h2[0]+h2[1]*h2[1]))/db;
+    let f=isFinite(f2)&&f2>0?Math.sqrt(f2):NaN;if(!(f>0.4&&f<25))f=1.3;
+    const k=v=>[v[0]/f,v[1]/f,v[2]];let r1=k(h1),r2=k(h2),t=k(h3);
+    let l=2/(Math.hypot(...r1)+Math.hypot(...r2));if(t[2]*l<0)l=-l;
+    r1=r1.map(x=>x*l);r2=r2.map(x=>x*l);t=t.map(x=>x*l);
+    const r3=[r1[1]*r2[2]-r1[2]*r2[1],r1[2]*r2[0]-r1[0]*r2[2],r1[0]*r2[1]-r1[1]*r2[0]],dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2];
+    const C=[-dot(r1,t),-dot(r2,t),-dot(r3,t)];
+    return C.every(isFinite)?C:null;
+  }catch(e){return null}
+}
+function setCal(pts,a){cam.cal={pts,a:a||0};cam.H=homog(pts,DST);cam.Hi=homog(DST,pts);cam.foot=a?estimateFoot(pts,a):null;cam.mask=null;cam.ref=null;cam.orientWarn=false}
+try{const c=JSON.parse(localStorage.getItem('kreide-cal')||'null');if(c&&c.length==4)setCal(c,0);else if(c&&c.pts&&c.pts.length==4)setCal(c.pts,c.a)}catch(e){}
 const cstat=m=>{const e=$('cstat');if(e)e.textContent=m};
 
 async function camOpen(){
@@ -500,32 +515,46 @@ function loop(t){
   if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   const x=c.getContext('2d');x.drawImage(v,0,0,w,h);
   x.lineWidth=Math.max(1.5,w/500);x.strokeStyle='rgba(242,239,229,.85)';
-  if(cam.Hi&&!cam.calPts){
-    const P=(bx,by)=>{const[u,vv]=ap(cam.Hi,bx,by);return[u*w,vv*h]};
+  if(cam.cal&&cam.cal.a&&!cam.calPts&&Math.abs(w/h-cam.cal.a)>0.05&&!cam.orientWarn){cam.orientWarn=true;cam.auto=false;const ab=$('autob');if(ab)ab.setAttribute('aria-pressed','false');cstat('Handy wurde gedreht – bitte neu kalibrieren')}
+  const GH=cam.calPts?(cam.calPts.length==4?cam.calTmp:null):cam.Hi;
+  if(GH){
+    const P=(bx,by)=>{const[u,vv]=ap(GH,bx,by);return[u*w,vv*h]};
     x.beginPath();
     for(const r of[R.bo,R.ti,R.to,R.di,R.do]){for(let k=0;k<=72;k++){const a=k*5*Math.PI/180,[px,py]=P(r*Math.sin(a),-r*Math.cos(a));k?x.lineTo(px,py):x.moveTo(px,py)}}
     for(let i=0;i<20;i++){const a=(i*18-9)*Math.PI/180,[ax,ay]=P(R.bo*Math.sin(a),-R.bo*Math.cos(a)),[bx,by]=P(R.do*Math.sin(a),-R.do*Math.cos(a));x.moveTo(ax,ay);x.lineTo(bx,by)}
     x.stroke();
   }
-  if(cam.calPts){x.fillStyle='#f6d76a';cam.calPts.forEach(([u,vv])=>{x.beginPath();x.arc(u*w,vv*h,w/90,0,7);x.fill()})}
+  if(cam.calPts){
+    x.lineWidth=Math.max(2,w/400);x.font=`700 ${Math.round(w/40)}px sans-serif`;x.textAlign='center';x.textBaseline='middle';
+    cam.calPts.forEach(([u,vv],i)=>{x.strokeStyle='#1f2628';x.fillStyle='rgba(246,215,106,.35)';x.beginPath();x.arc(u*w,vv*h,w/45,0,7);x.fill();x.stroke();x.strokeStyle='#f6d76a';x.beginPath();x.moveTo(u*w-w/70,vv*h);x.lineTo(u*w+w/70,vv*h);x.moveTo(u*w,vv*h-w/70);x.lineTo(u*w,vv*h+w/70);x.stroke();x.fillStyle='#f6d76a';x.fillText(['20','6','3','11'][i],u*w,vv*h-w/28)});
+    if(cam.loupe){
+      const[lu,lv]=cam.loupe,R=Math.round(w*.14),cx=lu<.5?w-R-12:R+12,cy=R+12,src=w*.06,vw=v.videoWidth/w;
+      x.save();x.beginPath();x.arc(cx,cy,R,0,7);x.clip();
+      x.drawImage(v,(lu*w-src)*vw,(lv*h-src)*vw,src*2*vw,src*2*vw,cx-R,cy-R,R*2,R*2);
+      x.strokeStyle='#f6d76a';x.lineWidth=2;x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();x.restore();
+      x.strokeStyle='#f2efe5';x.lineWidth=3;x.beginPath();x.arc(cx,cy,R,0,7);x.stroke();
+    }
+  }
   if(cam.lastPt){x.strokeStyle='#f6d76a';x.lineWidth=w/300;x.beginPath();x.arc(cam.lastPt[0]*w,cam.lastPt[1]*h,w/60,0,7);x.stroke()}
   if(cam.auto&&cam.H&&t-cam.lt>110){cam.lt=t;detect(t)}
 }
 
 function prep(){
-  const v=cam.video,W=200,H=Math.round(200*v.videoHeight/v.videoWidth);
+  const v=cam.video,W=Math.min(480,v.videoWidth),H=Math.round(W*v.videoHeight/v.videoWidth);
   cam.W=W;cam.Hh=H;cam.sc=document.createElement('canvas');cam.sc.width=W;cam.sc.height=H;cam.sx=cam.sc.getContext('2d',{willReadFrequently:true});
   const m=new Uint8Array(W*H);let n=0;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const[bx,by]=ap(cam.H,(x+.5)/W,(y+.5)/H);if(Math.hypot(bx,by)<182){m[y*W+x]=1;n++}}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const[bx,by]=ap(cam.H,(x+.5)/W,(y+.5)/H);if(Math.hypot(bx,by)<235){m[y*W+x]=1;n++}}
   cam.mask=m;cam.mn=Math.max(n,1);cam.ref=null;cam.prev=null;
+  if(!cam.foot&&cam.cal)cam.foot=estimateFoot(cam.cal.pts,v.videoWidth/v.videoHeight);
 }
 function gray(){
   const{W,Hh}=cam;cam.sx.drawImage(cam.video,0,0,W,Hh);
-  const d=cam.sx.getImageData(0,0,W,Hh).data,g=new Uint8Array(W*Hh);
-  for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  const d=cam.sx.getImageData(0,0,W,Hh).data,g=new Uint8Array(W*Hh*3);
+  for(let i=0,j=0;j<d.length;i+=3,j+=4){g[i]=d[j];g[i+1]=d[j+1];g[i+2]=d[j+2]}
   return g;
 }
-function countDiff(a,b){let c=0;const m=cam.mask,th=cam.thr;for(let i=0;i<a.length;i++)if(m[i]&&Math.abs(a[i]-b[i])>th)c++;return c}
+const pd=(a,b,i)=>{const k=i*3;return Math.max(Math.abs(a[k]-b[k]),Math.abs(a[k+1]-b[k+1]),Math.abs(a[k+2]-b[k+2]))};
+function countDiff(a,b){let c=0;const m=cam.mask,th=cam.thr,n=m.length;for(let i=0;i<n;i++)if(m[i]&&pd(a,b,i)>th)c++;return c}
 function detect(t){
   if(!cam.mask)prep();
   const g=gray();
@@ -537,14 +566,14 @@ function detect(t){
   else if(!cam.motion&&t-cam.drift>4000){cam.drift=t;if(countDiff(g,cam.ref)<cam.mn*0.0008)cam.ref=g}
 }
 function evaluate(g){
-  const{W,Hh}=cam,m=cam.mask,ref=cam.ref,th=cam.thr,b=new Uint8Array(g.length);let c=0;
-  for(let i=0;i<g.length;i++)if(m[i]&&Math.abs(g[i]-ref[i])>th){b[i]=1;c++}
+  const{W,Hh}=cam,m=cam.mask,ref=cam.ref,th=cam.thr,N=W*Hh,b=new Uint8Array(N);let c=0;
+  for(let i=0;i<N;i++)if(m[i]&&pd(g,ref,i)>th){b[i]=1;c++}
   const f=c/cam.mn;
   if(cam.await){if(f>0.002){cam.ref=g;cam.await=false;cstat('Darts gezogen – bereit')}return}
   if(f>0.12){cstat('Sicht verdeckt – warte …');cam.motion=true;return}
   if(c<8){cstat('Bereit – wirf!');return}
-  const lab=new Uint8Array(g.length),q=new Int32Array(g.length);let best=null,bs=0;
-  for(let i=0;i<g.length;i++){
+  const lab=new Uint8Array(N),q=new Int32Array(N);let best=null,bs=0;
+  for(let i=0;i<N;i++){
     if(!b[i]||lab[i])continue;
     let hd=0,tl=0,size=0,my=-1,mx=0,cn=0;q[tl++]=i;lab[i]=1;
     while(hd<tl){const p=q[hd++];size++;const y=(p/W)|0,x=p-y*W;
@@ -553,9 +582,18 @@ function evaluate(g){
       if(x<W-1&&b[p+1]&&!lab[p+1]){lab[p+1]=1;q[tl++]=p+1}
       if(y>0&&b[p-W]&&!lab[p-W]){lab[p-W]=1;q[tl++]=p-W}
       if(y<Hh-1&&b[p+W]&&!lab[p+W]){lab[p+W]=1;q[tl++]=p+W}}
-    if(size>bs){bs=size;best=[(mx/cn+.5)/W,(my+.5)/Hh]}
+    if(size>bs){bs=size;best=[(mx/cn+.5)/W,(my+.5)/Hh];cam.blob=q.slice(0,tl)}
   }
-  if(bs<8){cstat('Bereit – wirf!');return}
+  if(bs<12){cstat('Bereit – wirf!');return}
+  if(cam.blob){
+    const pts=Array.from(cam.blob,p=>{const y=(p/W)|0,x=p-y*W,u=(x+.5)/W,vv=(y+.5)/Hh,[px,py]=ap(cam.H,u,vv);return[px,py,u,vv]});
+    const cx=pts.reduce((s,q)=>s+q[0],0)/pts.length,cy=pts.reduce((s,q)=>s+q[1],0)/pts.length;
+    let dx=0,dy=-1;
+    if(cam.foot){const[Fx,Fy,Fz]=cam.foot,qz=110*Math.sign(Fz||-1),sc=Fz/(Fz-qz);if(isFinite(sc)&&sc>0){dx=Fx+(cx-Fx)*sc-cx;dy=Fy+(cy-25-Fy)*sc-cy}}
+    const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
+    pts.sort((a,b)=>(a[0]*dx+a[1]*dy)-(b[0]*dx+b[1]*dy));const k=Math.min(2,pts.length);
+    best=[(pts[0][2]+pts[k-1][2])/2,(pts[0][3]+pts[k-1][3])/2];
+  }
   const[bx,by]=ap(cam.H,best[0],best[1]),h=hit(bx,by);
   if(h.v||Math.hypot(bx,by)<200){h.x=bx;h.y=by}
   cam.lastPt=best;cam.ref=g;
@@ -563,15 +601,35 @@ function evaluate(g){
 }
 
 function bindCam(){
-  $('view').addEventListener('pointerdown',e=>{
-    const r=e.currentTarget.getBoundingClientRect(),u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
-    if(cam.calPts){cam.calPts.push([u,v]);
-      if(cam.calPts.length==4){setCal(cam.calPts);cam.calPts=null;try{localStorage.setItem('kreide-cal',JSON.stringify(cam.cal))}catch(er){}cstat('Kalibriert – passen die Kreidelinien auf die Scheibe?')}
-      else cstat(CALTXT[cam.calPts.length]);return}
+  const cv=$('view');let drag=-1;
+  const uv=e=>{const r=cv.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+  const calUpd=()=>{if(cam.calPts&&cam.calPts.length==4)cam.calTmp=homog(DST,cam.calPts)};
+  cv.addEventListener('pointerdown',e=>{
+    const p=uv(e);
+    if(cam.calPts){
+      if(cam.calPts.length<4){cam.calPts.push(p);drag=cam.calPts.length-1}
+      else{let bi=-1,bd=.09;cam.calPts.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd){bd=d;bi=i}});drag=bi}
+      if(drag>=0){cam.loupe=p;calUpd();try{cv.setPointerCapture(e.pointerId)}catch(er){}}
+      e.preventDefault();return;
+    }
     if(!cam.H){cstat('Erst kalibrieren');return}
-    const[bx,by]=ap(cam.H,u,v),h=hit(bx,by);h.x=bx;h.y=by;cam.lastPt=[u,v];dart(h);toast(h.l)
+    const[bx,by]=ap(cam.H,p[0],p[1]),h=hit(bx,by);h.x=bx;h.y=by;cam.lastPt=p;dart(h);toast(h.l);
   });
-  $('calb').onclick=()=>{cam.calPts=[];cam.auto=false;$('autob').setAttribute('aria-pressed','false');cstat(CALTXT[0])};
+  cv.addEventListener('pointermove',e=>{if(drag<0||!cam.calPts)return;const p=uv(e);cam.calPts[drag]=p;cam.loupe=p;calUpd();e.preventDefault()});
+  const up=()=>{if(drag<0||!cam.calPts)return;drag=-1;cam.loupe=null;const n=cam.calPts.length;
+    cstat(n<4?CALTXT[n]:'Punkte ziehen, bis die Kreidelinien genau auf der Scheibe liegen – dann „Fertig“')};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  $('calb').onclick=()=>{
+    const b=$('calb');
+    if(cam.calPts){
+      if(cam.calPts.length==4){const v=cam.video;setCal(cam.calPts,v&&v.videoWidth?v.videoWidth/v.videoHeight:0);try{localStorage.setItem('kreide-cal',JSON.stringify(cam.cal))}catch(er){}cstat('Kalibriert – jetzt Auto-Erkennung einschalten')}
+      else cstat(cam.H?'Kalibrierung abgebrochen':'Erst kalibrieren');
+      cam.calPts=null;cam.calTmp=null;b.textContent='Kalibrieren';return;
+    }
+    cam.auto=false;$('autob').setAttribute('aria-pressed','false');b.textContent='Fertig';
+    if(cam.cal&&!cam.orientWarn){cam.calPts=cam.cal.pts.map(q=>q.slice());cam.calTmp=homog(DST,cam.calPts);cstat('Punkte ziehen, bis die Kreidelinien genau passen – dann „Fertig“. Ganz neu: Punkte einzeln an die richtige Stelle ziehen.')}
+    else{cam.calPts=[];cstat(CALTXT[0])}
+  };
   $('autob').onclick=e=>{if(!cam.H){cstat('Erst kalibrieren');return}cam.auto=!cam.auto;e.currentTarget.setAttribute('aria-pressed',cam.auto);cam.ref=null;cam.await=false;cstat(cam.auto?'Lese Scheibe ein …':'Auto-Erkennung aus – Treffer im Bild antippen')};
   $('refb').onclick=()=>{cam.ref=null;cam.await=false;cstat('Neu eingelesen')};
   $('sens').oninput=e=>cam.thr=72-(+e.target.value);

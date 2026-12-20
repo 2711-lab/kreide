@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kreide – Dart-Zähler</title>
+<meta name="claude:search" content="Ein Dart-Zähler im Stil einer Kneipen-Kreidetafel mit Holzrahmen. Man tippt Treffer auf eine gezeichnete Dartscheibe oder lässt sie über die Handykamera erkennen, die Restpunkte werden wie beim Anschreiben in Kreide notiert und durchgestrichen. X01-Spiele mit Double-Out, Checkout-Vorschlag und Durchschnitt für bis zu vier Spieler.">
+<meta name="theme-color" content="#5a3c22">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--slate:#1f2628;--chalk:#f2efe5;--dim:#a9aca4;--red:#f08378;--green:#97d8a5;--gold:#f6d76a;--wood:#7b5535;--wood2:#4e331c;--hand:255px 18px 225px 16px/16px 225px 18px 255px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--wood2);color:var(--chalk);font:21px/1.25 Caveat,"Comic Sans MS",cursive;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.sk{font-family:"Cabin Sketch",Caveat,cursive}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:2px solid rgba(242,239,229,.75);border-radius:var(--hand);min-height:44px;padding:4px 16px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px dashed var(--gold);outline-offset:3px}
+button:active{transform:scale(.96)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#frame{min-height:100dvh;padding:10px;background:repeating-linear-gradient(92deg,var(--wood) 0 14px,#6e4b2e 14px 17px,var(--wood) 17px 40px,#82593a 40px 43px)}
+#slate{position:relative;min-height:calc(100dvh - 20px);background:radial-gradient(ellipse 60% 30% at 20% 12%,rgba(255,255,255,.06),transparent 70%),radial-gradient(ellipse 50% 35% at 85% 70%,rgba(255,255,255,.05),transparent 70%),var(--slate);border-radius:4px;box-shadow:inset 0 0 0 2px #151b1c,inset 0 0 40px rgba(0,0,0,.55);display:flex;flex-direction:column;overflow:hidden}
+#tag{display:flex;justify-content:space-between;align-items:baseline;padding:8px 16px 0;color:var(--dim)}
+#tag b{font-family:"Cabin Sketch";font-size:26px;color:var(--chalk);letter-spacing:.5px}
+</style>
+<div id="frame"><div id="slate">
+<header id="tag"><b>Kreide</b><span id="mode">Dart-Zähler</span></header>
+
+<style>
+#setup{flex:1;padding:12px 20px 24px;display:flex;flex-direction:column;gap:18px;max-width:560px;width:100%;margin:0 auto}
+#setup h1{font-family:"Cabin Sketch";font-weight:700;font-size:clamp(38px,10vw,54px);line-height:1.02;margin:6px 0 0;transform:rotate(-2deg)}
+#setup h1 span{color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lbl{color:var(--dim);font-size:20px;margin-bottom:4px}
+.pick input{position:absolute;opacity:0;pointer-events:none}
+.pick span{display:inline-grid;place-items:center;min-width:76px;min-height:56px;font-family:"Cabin Sketch";font-size:30px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.pick input:checked+span{border-color:var(--gold);color:var(--gold);transform:rotate(-4deg)}
+.pick input:focus-visible+span{outline:3px dashed var(--gold)}
+.tick{display:flex;gap:12px;align-items:center;cursor:pointer;min-height:44px}
+.tick input{appearance:none;width:30px;height:30px;border:2px solid var(--chalk);border-radius:6px 9px 5px 8px;margin:0;display:grid;place-items:center}
+.tick input:checked::after{content:"✗";color:var(--green);font-size:30px;line-height:1}
+#plist{display:flex;flex-direction:column;gap:6px}
+.pl{display:flex;gap:8px;align-items:center}
+.pl input{flex:1;background:none;border:0;border-bottom:2px dashed rgba(242,239,229,.55);font-size:26px;padding:4px 2px;min-height:44px}
+.pl button{border-color:transparent;font-size:26px;color:var(--red);padding:0 10px}
+#go{font-family:"Cabin Sketch";font-weight:700;font-size:34px;padding:8px 26px;border-color:var(--gold);color:var(--gold);align-self:flex-start;transform:rotate(1deg)}
+.note{color:var(--dim);font-size:18px}
+</style>
+<section id="setup">
+<h1>Heute an der <span>Scheibe</span></h1>
+<div><div class="lbl">Startpunkte</div>
+<div class="row" id="starts">
+<label class="pick"><input type="radio" name="st" value="301" id="st301"><span>301</span></label>
+<label class="pick"><input type="radio" name="st" value="501" id="st501"><span>501</span></label>
+<label class="pick"><input type="radio" name="st" value="701" id="st701"><span>701</span></label>
+</div></div>
+<label class="tick"><input type="checkbox" id="dout"> Double-Out (Finish auf Doppel oder Bull)</label>
+<div><div class="lbl">Wer wirft?</div><div id="plist"></div>
+<button id="addp" style="margin-top:8px">+ Spieler dazu</button></div>
+<div class="row"><button id="go">Anwerfen!</button><button id="resume" hidden>Weiterspielen</button></div>
+<p class="note">Die Kamera-Erkennung braucht eine eigene https-Adresse (z. B. GitHub Pages). In der Claude-Vorschau zählst du per Antippen.</p>
+</section>
+
+<style>
+#game{flex:1;display:flex;flex-direction:column;padding:4px 10px 0;gap:4px}
+#cols{display:grid;gap:4px}
+.col{position:relative;text-align:center;padding:4px 2px 6px;border-right:2px solid rgba(242,239,229,.25)}
+.col:last-child{border-right:0}
+.nm{font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:2px solid rgba(242,239,229,.5);margin:0 6px 2px}
+.col ol{list-style:none;margin:0;padding:0;min-height:58px;display:flex;flex-direction:column;justify-content:flex-end}
+.col li{display:flex;justify-content:center;gap:8px;font-size:19px;line-height:1.05;color:var(--dim)}
+.col li s{text-decoration-thickness:2px;text-decoration-color:var(--red)}
+.col li small{color:var(--green);font-size:16px;min-width:2em;text-align:start}
+.big{font-family:"Cabin Sketch";font-weight:700;font-size:clamp(36px,11vw,66px);line-height:1}
+.avg{color:var(--dim);font-size:18px}
+.col.on .big{color:var(--gold)}
+.col.on::before{content:"";position:absolute;inset:26px 6% 20px;border:2px solid var(--gold);border-radius:48% 52% 45% 55%/55% 45% 52% 48%;opacity:.7;pointer-events:none}
+#turn{display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;min-height:72px}
+.dt{display:flex;flex-direction:column;align-items:center;width:78px}
+.dt svg{width:70px;height:22px;overflow:visible}
+.dt b{font-family:"Cabin Sketch";font-size:24px;min-height:28px}
+.dt.e svg{opacity:.35}
+#tsum{font-family:"Cabin Sketch";font-size:30px;color:var(--green);min-width:56px;text-align:center}
+#way{width:100%;text-align:center;color:var(--gold);font-size:22px;min-height:26px}
+#stage{position:relative;flex:1;display:grid;place-items:center;min-height:260px}
+#board{width:100%;max-width:min(560px,calc(100dvh - 380px));min-width:250px;touch-action:manipulation;cursor:crosshair;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+#board text{font-family:"Cabin Sketch";fill:var(--chalk);font-size:17px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#oche{display:flex;gap:6px;justify-content:space-between;align-items:center;padding:10px 4px 12px;border-top:6px solid #e9e2cf;margin:0 -10px;padding-inline:12px;background:rgba(0,0,0,.18)}
+#oche button{flex:1;padding:4px 6px;font-size:21px}
+#oche #miss{color:var(--red)}
+</style>
+<section id="game" hidden>
+<div id="cols"></div>
+<div id="turn"></div>
+<div id="stage">
+<svg id="board" viewBox="-205 -205 410 410" role="img" aria-label="Dartscheibe zum Antippen der Treffer"></svg>
+<div id="cam" hidden></div>
+</div>
+<nav id="oche">
+<button id="miss">Daneben</button><button id="undo">Zurück</button><button id="camb">Kamera</button><button id="menu">Tafel</button>
+</nav>
+</section>
+
+<style>
+#cam{width:100%;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+#view{width:100%;max-height:calc(100dvh - 420px);min-height:200px;object-fit:contain;background:#0d1112;border:2px solid rgba(242,239,229,.4);border-radius:6px 10px 7px 9px;touch-action:manipulation}
+#cstat{text-align:center;color:var(--gold);min-height:26px}
+.cbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.cbar button{font-size:19px;padding:2px 12px}
+.cbar label{display:flex;align-items:center;gap:6px;font-size:19px;color:var(--dim)}
+.cbar input[type=range]{width:110px;accent-color:var(--gold)}
+#autob[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+</style>
+<template id="camtpl">
+<canvas id="view" aria-label="Kamerabild der Scheibe"></canvas>
+<div id="cstat">Kamera startet …</div>
+<div class="cbar"><button id="calb">Kalibrieren</button><button id="autob" aria-pressed="false">Auto-Erkennung</button><button id="refb">Neu einlesen</button></div>
+<div class="cbar"><label id="zl" hidden>Zoom <input type="range" id="zoom"></label><label>Empfindlich <input type="range" id="sens" min="12" max="60" value="28"></label></div>
+</template>
+
+<style>
+#win{position:absolute;inset:0;background:rgba(20,26,27,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+#win h2{font-family:"Cabin Sketch";font-weight:700;font-size:clamp(44px,13vw,72px);margin:0;color:var(--gold);transform:rotate(-3deg)}
+#win p{margin:0;font-size:26px}
+#wstats{display:grid;grid-template-columns:auto auto auto;gap:4px 18px;font-size:22px}
+#wstats .h{color:var(--dim)}
+#toast{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:#e9e2cf;color:#1f2628;padding:8px 14px;border-radius:var(--hand);font-size:22px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 10px rgba(0,0,0,.4);max-width:92%}
+#toast button{border-color:#1f2628;min-height:36px;padding:0 10px}
+</style>
+<div id="win" hidden>
+<h2>Game shot!</h2><p id="wname"></p><div id="wstats"></div>
+<div class="row" style="justify-content:center"><button id="again">Revanche</button><button id="wmenu">Zur Tafel</button></div>
+</div>
+<div id="toast" hidden></div>
+</div></div>
+
+<script>
+{
+const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const R={bi:6.35,bo:15.9,ti:99,to:107,di:162,do:170};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MISS={v:0,m:0,n:0,l:'–'};
+let S;
+const def=()=>({view:'setup',set:{start:501,dout:true,names:['Spieler 1','Spieler 2']},g:null});
+const load=()=>{try{return JSON.parse(localStorage.getItem('kreide')||'null')}catch(e){return null}};
+const save=()=>{try{localStorage.setItem('kreide',JSON.stringify(S))}catch(e){}};
+
+function hit(x,y){
+  const r=Math.hypot(x,y);
+  if(r>R.do)return{...MISS};
+  if(r<=R.bi)return{v:50,m:2,n:25,l:'Bull'};
+  if(r<=R.bo)return{v:25,m:1,n:25,l:'25'};
+  let a=Math.atan2(x,-y)*180/Math.PI;if(a<0)a+=360;
+  const n=ORDER[Math.floor(((a+9)%360)/18)];
+  const m=r>=R.ti&&r<=R.to?3:r>=R.di?2:1;
+  return{v:n*m,m,n,l:(m==3?'T':m==2?'D':'')+n};
+}
+
+const SG=[],DB=[],TR=[];
+for(let n=1;n<=20;n++){SG.push({v:n,l:''+n,k:0});DB.push({v:2*n,l:'D'+n});TR.push({v:3*n,l:'T'+n,k:1})}
+SG.push({v:25,l:'25',k:0});DB.push({v:50,l:'Bull'});
+const SET=[...SG,...TR,...DB.map(d=>({...d,k:2}))].sort((a,b)=>b.v-a.v||a.k-b.k);
+const PREF=[20,16,18,12,10,8,14,6,4,2,19,17,15,13,11,9,7,5,3,1].map(n=>DB[n-1]).concat([DB[20]]);
+function checkout(s,left){
+  if(s>170||s<2||left<1)return null;
+  for(const d of PREF)if(d.v===s)return[d.l];
+  if(left<2)return null;
+  for(const d of PREF){const r=s-d.v;const f=SET.find(x=>x.v===r&&x.k!==2)||SET.find(x=>x.v===r);if(f)return[f.l,d.l]}
+  if(left<3)return null;
+  for(const d of PREF)for(const a of SET){const r=s-d.v-a.v;if(r<1)continue;const b=SET.find(x=>x.v===r);if(b)return[a.l,b.l,d.l]}
+  return null;
+}
+
+function arc(r1,r2,a1,a2){
+  const p=(r,a)=>{a=a*Math.PI/180;return(r*Math.sin(a)).toFixed(2)+' '+(-r*Math.cos(a)).toFixed(2)};
+  return`M${p(r1,a1)}L${p(r2,a1)}A${r2} ${r2} 0 0 1 ${p(r2,a2)}L${p(r1,a2)}A${r1} ${r1} 0 0 0 ${p(r1,a1)}Z`;
+}
+function buildBoard(){
+  let h=`<circle r="200" fill="#151515"/>`;
+  ORDER.forEach((n,i)=>{
+    const a1=i*18-9,a2=a1+18,ev=i%2==0,s=ev?'#1b1b1b':'#ecdfbd',k=ev?'#cf3b31':'#2f8a57';
+    h+=`<path d="${arc(R.bo,R.ti,a1,a2)}" fill="${s}"/><path d="${arc(R.ti,R.to,a1,a2)}" fill="${k}"/><path d="${arc(R.to,R.di,a1,a2)}" fill="${s}"/><path d="${arc(R.di,R.do,a1,a2)}" fill="${k}"/>`;
+    const a=i*18*Math.PI/180;
+    h+=`<text x="${(186*Math.sin(a)).toFixed(1)}" y="${(-186*Math.cos(a)).toFixed(1)}">${n}</text>`;
+  });
+  h+=`<circle r="${R.bo}" fill="#2f8a57"/><circle r="${R.bi}" fill="#cf3b31"/><g fill="none" stroke="#c9c9c9" stroke-opacity=".55" stroke-width=".7">${[R.bi,R.bo,R.ti,R.to,R.di,R.do].map(r=>`<circle r="${r}"/>`).join('')}</g><g id="marks"></g>`;
+  $('board').innerHTML=h;
+}
+
+function newGame(){
+  const st=S.set;
+  S.g={players:st.names.map(n=>({name:n.trim()||'Spieler',score:st.start,hist:[{s:st.start}],darts:0,pts:0})),cur:0,turn:[],turnStart:st.start,undo:[],winner:null,last:null};
+  S.view='game';
+}
+function snap(){const g=S.g;const c={...g};delete c.undo;g.undo.push(JSON.stringify(c));if(g.undo.length>80)g.undo.shift()}
+function dart(h){
+  const g=S.g;if(!g||g.winner!=null)return;
+  snap();
+  const p=g.players[g.cur];
+  p.darts++;g.turn.push(h);
+  const ns=p.score-h.v,dout=S.set.dout;
+  if(ns<0||(dout&&ns==1)||(ns==0&&dout&&h.m!=2)){p.score=g.turnStart;toast('Überworfen!');endTurn(true)}
+  else{p.score=ns;
+    if(ns==0){p.pts+=g.turnStart;p.hist.push({s:0,p:g.turnStart});g.last={i:g.cur,d:g.turn,sum:g.turnStart};g.winner=g.cur;cam.await=true}
+    else if(g.turn.length==3)endTurn(false);
+  }
+  render();save();
+}
+function endTurn(bust){
+  const g=S.g,p=g.players[g.cur];
+  const sc=bust?0:g.turnStart-p.score;
+  p.pts+=sc;p.hist.push({s:p.score,p:sc,b:bust});
+  g.last={i:g.cur,d:g.turn,sum:sc,b:bust};
+  g.turn=[];g.cur=(g.cur+1)%g.players.length;g.turnStart=g.players[g.cur].score;
+  cam.await=true;
+}
+function undo(){
+  const g=S.g;if(!g||!g.undo.length)return;
+  const u=g.undo,prev=JSON.parse(u.pop());prev.undo=u;S.g=prev;
+  cam.await=false;$('toast').hidden=true;render();save();
+}
+
+const dartSvg=`<svg viewBox="0 0 100 30" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15H22"/><rect x="22" y="10" width="26" height="10" rx="4"/><path d="M48 13H66M48 17H66M66 15L97 3L90 15L97 27Z"/></g></svg>`;
+function render(){
+  const st=S.set,g=S.g;
+  $('setup').hidden=S.view!=='setup';$('game').hidden=S.view!=='game';
+  $('mode').textContent=st.start+(st.dout?' · Double-Out':' · Single-Out');
+  if(S.view==='setup'){
+    $('st'+st.start).checked=true;$('dout').checked=st.dout;
+    $('plist').innerHTML=st.names.map((n,i)=>`<div class="pl"><input id="p${i}" value="${esc(n)}" aria-label="Name Spieler ${i+1}" maxlength="14">${st.names.length>1?`<button data-rm="${i}" aria-label="Spieler ${i+1} entfernen">×</button>`:''}</div>`).join('');
+    $('addp').hidden=st.names.length>=4;$('resume').hidden=!(g&&g.winner==null);
+    return;
+  }
+  const n=g.players.length;
+  $('cols').style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
+  $('cols').innerHTML=g.players.map((p,i)=>{
+    const live=p.pts+(i==g.cur&&g.winner==null?g.turnStart-p.score:0),avg=p.darts?(live/p.darts*3).toFixed(1):'–';
+    return`<div class="col${i==g.cur&&g.winner==null?' on':''}"><div class="nm">${esc(p.name)}</div><ol>${p.hist.slice(-3).map(e=>`<li><s>${e.s}</s><small>${e.p==null?'':e.b?'Bust':e.p}</small></li>`).join('')}</ol><div class="big">${p.score}</div><div class="avg">Ø ${avg}</div></div>`;
+  }).join('');
+  const show=g.turn.length?g.turn:(g.last?g.last.d:[]),old=!g.turn.length&&g.last;
+  let t='';
+  for(let i=0;i<3;i++){const d=show[i];t+=`<div class="dt${d?'':' e'}" style="${old?'opacity:.45':''}">${dartSvg}<b>${d?esc(d.l):''}</b></div>`}
+  const sum=g.turn.length?g.turn.reduce((a,d)=>a+d.v,0):(g.last?g.last.sum:0);
+  t+=`<div id="tsum">${old&&g.last.b?'Bust':sum}</div>`;
+  const p=g.players[g.cur],w=st.dout&&g.winner==null?checkout(p.score,3-g.turn.length):null;
+  t+=`<div id="way">${w?'Weg: '+w.join(' · '):old?esc(g.players[g.last.i].name)+'s letzte Aufnahme':'&nbsp;'}</div>`;
+  $('turn').innerHTML=t;
+  $('marks').innerHTML=g.turn.filter(d=>d.x!=null).map((d,i)=>`<g transform="translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})"><circle r="7" fill="#f6d76a" stroke="#1f2628" stroke-width="2"/><text y="0" style="font-size:10px;fill:#1f2628">${i+1}</text></g>`).join('');
+  $('undo').disabled=!g.undo.length;
+  if(g.winner!=null){
+    const wp=g.players[g.winner];
+    $('wname').textContent=wp.name+' checkt '+g.last.sum+' mit '+(g.last.d[g.last.d.length-1].l);
+    $('wstats').innerHTML='<span class="h">Spieler</span><span class="h">Ø</span><span class="h">Darts</span>'+g.players.map(p=>`<span>${esc(p.name)}</span><span>${p.darts?(p.pts/p.darts*3).toFixed(1):'–'}</span><span>${p.darts}</span>`).join('');
+  }
+  $('win').hidden=g.winner==null;
+}
+
+let tt;
+function toast(msg,withUndo){
+  const t=$('toast');t.innerHTML=esc(msg)+(withUndo?' <button id="tundo">Rückgängig</button>':'');t.hidden=false;
+  clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,withUndo?4500:1800);
+}
+
+const cam={on:false,mode:false,H:null,Hi:null,cal:null,calPts:null,auto:false,await:false,thr:28,lt:0,ss:0,drift:0};
+const DST=[[0,-170],[170,0],[0,170],[-170,0]];
+const CALTXT=['Tippe auf den äußeren Double-Rand mittig über der 20','… jetzt mittig rechts bei der 6','… jetzt mittig unten bei der 3','… und mittig links bei der 11'];
+function gauss(A,b){const n=8;for(let i=0;i<n;i++){let m=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}const x=Array(n);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
+function homog(src,dst){const A=[],b=[];for(let i=0;i<4;i++){const[x,y]=src[i],[X,Y]=dst[i];A.push([x,y,1,0,0,0,-x*X,-y*X]);b.push(X);A.push([0,0,0,x,y,1,-x*Y,-y*Y]);b.push(Y)}return[...gauss(A,b),1]}
+const ap=(H,x,y)=>{const w=H[6]*x+H[7]*y+H[8];return[(H[0]*x+H[1]*y+H[2])/w,(H[3]*x+H[4]*y+H[5])/w]};
+function setCal(pts){cam.cal=pts;cam.H=homog(pts,DST);cam.Hi=homog(DST,pts);cam.mask=null;cam.ref=null}
+try{const c=JSON.parse(localStorage.getItem('kreide-cal')||'null');if(c&&c.length==4)setCal(c)}catch(e){}
+const cstat=m=>{const e=$('cstat');if(e)e.textContent=m};
+
+async function camOpen(){
+  const box=$('cam');
+  if(!box.firstChild){box.append($('camtpl').content.cloneNode(true));bindCam()}
+  if(cam.on)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){cstat('Kamera hier nicht erlaubt – App über eine eigene https-Adresse öffnen.');return}
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    cam.stream=s;cam.video=document.createElement('video');cam.video.playsInline=true;cam.video.muted=true;cam.video.srcObject=s;await cam.video.play();
+    const tr=s.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};
+    if(cp.zoom){const z=$('zoom');z.min=cp.zoom.min;z.max=cp.zoom.max;z.step=cp.zoom.step||0.1;z.value=tr.getSettings().zoom||cp.zoom.min;$('zl').hidden=false;z.oninput=()=>tr.applyConstraints({advanced:[{zoom:+z.value}]}).catch(()=>{})}
+    cam.on=true;cstat(cam.H?'Bereit – Auto-Erkennung einschalten oder Treffer im Bild antippen':'Erst kalibrieren: 4 Punkte am Double-Ring');
+    requestAnimationFrame(loop);
+  }catch(e){cstat('Kamera nicht verfügbar ('+(e.name||'Fehler')+'). In der Claude-Vorschau ist sie gesperrt.')}
+}
+function camStop(){if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());cam.on=false;cam.stream=null}
+
+function loop(t){
+  if(!cam.on||!cam.mode)return;
+  requestAnimationFrame(loop);
+  const v=cam.video;if(!v||v.readyState<2)return;
+  const c=$('view'),w=Math.min(v.videoWidth,1280),h=Math.round(w*v.videoHeight/v.videoWidth);
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  const x=c.getContext('2d');x.drawImage(v,0,0,w,h);
+  x.lineWidth=Math.max(1.5,w/500);x.strokeStyle='rgba(242,239,229,.85)';
+  if(cam.Hi&&!cam.calPts){
+    const P=(bx,by)=>{const[u,vv]=ap(cam.Hi,bx,by);return[u*w,vv*h]};
+    x.beginPath();
+    for(const r of[R.bo,R.ti,R.to,R.di,R.do]){for(let k=0;k<=72;k++){const a=k*5*Math.PI/180,[px,py]=P(r*Math.sin(a),-r*Math.cos(a));k?x.lineTo(px,py):x.moveTo(px,py)}}
+    for(let i=0;i<20;i++){const a=(i*18-9)*Math.PI/180,[ax,ay]=P(R.bo*Math.sin(a),-R.bo*Math.cos(a)),[bx,by]=P(R.do*Math.sin(a),-R.do*Math.cos(a));x.moveTo(ax,ay);x.lineTo(bx,by)}
+    x.stroke();
+  }
+  if(cam.calPts){x.fillStyle='#f6d76a';cam.calPts.forEach(([u,vv])=>{x.beginPath();x.arc(u*w,vv*h,w/90,0,7);x.fill()})}
+  if(cam.lastPt){x.strokeStyle='#f6d76a';x.lineWidth=w/300;x.beginPath();x.arc(cam.lastPt[0]*w,cam.lastPt[1]*h,w/60,0,7);x.stroke()}
+  if(cam.auto&&cam.H&&t-cam.lt>110){cam.lt=t;detect(t)}
+}
+
+function prep(){
+  const v=cam.video,W=200,H=Math.round(200*v.videoHeight/v.videoWidth);
+  cam.W=W;cam.Hh=H;cam.sc=document.createElement('canvas');cam.sc.width=W;cam.sc.height=H;cam.sx=cam.sc.getContext('2d',{willReadFrequently:true});
+  const m=new Uint8Array(W*H);let n=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const[bx,by]=ap(cam.H,(x+.5)/W,(y+.5)/H);if(Math.hypot(bx,by)<182){m[y*W+x]=1;n++}}
+  cam.mask=m;cam.mn=Math.max(n,1);cam.ref=null;cam.prev=null;
+}
+function gray(){
+  const{W,Hh}=cam;cam.sx.drawImage(cam.video,0,0,W,Hh);
+  const d=cam.sx.getImageData(0,0,W,Hh).data,g=new Uint8Array(W*Hh);
+  for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  return g;
+}
+function countDiff(a,b){let c=0;const m=cam.mask,th=cam.thr;for(let i=0;i<a.length;i++)if(m[i]&&Math.abs(a[i]-b[i])>th)c++;return c}
+function detect(t){
+  if(!cam.mask)prep();
+  const g=gray();
+  if(!cam.ref){cam.ref=g;cam.prev=g;cstat('Bereit – wirf!');return}
+  const dp=countDiff(g,cam.prev);cam.prev=g;
+  if(dp>cam.mn*0.0015+2){cam.motion=true;cam.ss=0;return}
+  if(!cam.ss)cam.ss=t;
+  if(cam.motion&&t-cam.ss>450){cam.motion=false;evaluate(g)}
+  else if(!cam.motion&&t-cam.drift>4000){cam.drift=t;if(countDiff(g,cam.ref)<cam.mn*0.0008)cam.ref=g}
+}
+function evaluate(g){
+  const{W,Hh}=cam,m=cam.mask,ref=cam.ref,th=cam.thr,b=new Uint8Array(g.length);let c=0;
+  for(let i=0;i<g.length;i++)if(m[i]&&Math.abs(g[i]-ref[i])>th){b[i]=1;c++}
+  const f=c/cam.mn;
+  if(cam.await){if(f>0.002){cam.ref=g;cam.await=false;cstat('Darts gezogen – bereit')}return}
+  if(f>0.12){cstat('Sicht verdeckt – warte …');cam.motion=true;return}
+  if(c<8){cstat('Bereit – wirf!');return}
+  const lab=new Uint8Array(g.length),q=new Int32Array(g.length);let best=null,bs=0;
+  for(let i=0;i<g.length;i++){
+    if(!b[i]||lab[i])continue;
+    let hd=0,tl=0,size=0,my=-1,mx=0,cn=0;q[tl++]=i;lab[i]=1;
+    while(hd<tl){const p=q[hd++];size++;const y=(p/W)|0,x=p-y*W;
+      if(y>my){my=y;mx=x;cn=1}else if(y==my){mx+=x;cn++}
+      if(x>0&&b[p-1]&&!lab[p-1]){lab[p-1]=1;q[tl++]=p-1}
+      if(x<W-1&&b[p+1]&&!lab[p+1]){lab[p+1]=1;q[tl++]=p+1}
+      if(y>0&&b[p-W]&&!lab[p-W]){lab[p-W]=1;q[tl++]=p-W}
+      if(y<Hh-1&&b[p+W]&&!lab[p+W]){lab[p+W]=1;q[tl++]=p+W}}
+    if(size>bs){bs=size;best=[(mx/cn+.5)/W,(my+.5)/Hh]}
+  }
+  if(bs<8){cstat('Bereit – wirf!');return}
+  const[bx,by]=ap(cam.H,best[0],best[1]),h=hit(bx,by);
+  if(h.v||Math.hypot(bx,by)<200){h.x=bx;h.y=by}
+  cam.lastPt=best;cam.ref=g;
+  dart(h);toast('Erkannt: '+h.l,true);cstat('Bereit – wirf!');
+}
+
+function bindCam(){
+  $('view').addEventListener('pointerdown',e=>{
+    const r=e.currentTarget.getBoundingClientRect(),u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
+    if(cam.calPts){cam.calPts.push([u,v]);
+      if(cam.calPts.length==4){setCal(cam.calPts);cam.calPts=null;try{localStorage.setItem('kreide-cal',JSON.stringify(cam.cal))}catch(er){}cstat('Kalibriert – passen die Kreidelinien auf die Scheibe?')}
+      else cstat(CALTXT[cam.calPts.length]);return}
+    if(!cam.H){cstat('Erst kalibrieren');return}
+    const[bx,by]=ap(cam.H,u,v),h=hit(bx,by);h.x=bx;h.y=by;cam.lastPt=[u,v];dart(h);toast(h.l)
+  });
+  $('calb').onclick=()=>{cam.calPts=[];cam.auto=false;$('autob').setAttribute('aria-pressed','false');cstat(CALTXT[0])};
+  $('autob').onclick=e=>{if(!cam.H){cstat('Erst kalibrieren');return}cam.auto=!cam.auto;e.currentTarget.setAttribute('aria-pressed',cam.auto);cam.ref=null;cam.await=false;cstat(cam.auto?'Lese Scheibe ein …':'Auto-Erkennung aus – Treffer im Bild antippen')};
+  $('refb').onclick=()=>{cam.ref=null;cam.await=false;cstat('Neu eingelesen')};
+  $('sens').oninput=e=>cam.thr=72-(+e.target.value);
+}
+
+function toggleCam(){
+  cam.mode=!cam.mode;$('board').hidden=cam.mode;$('cam').hidden=!cam.mode;$('camb').textContent=cam.mode?'Scheibe':'Kamera';
+  if(cam.mode){camOpen().then(()=>{if(cam.on)requestAnimationFrame(loop)})}else{camStop();cam.auto=false;const a=$('autob');if(a)a.setAttribute('aria-pressed','false')}
+}
+
+function bind(){
+  $('board').addEventListener('pointerdown',e=>{
+    const sv=$('board'),pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+    const p=pt.matrixTransform(sv.getScreenCTM().inverse()),h=hit(p.x,p.y);
+    if(Math.hypot(p.x,p.y)<=200){h.x=p.x;h.y=p.y}
+    dart(h);
+  });
+  $('starts').onchange=e=>{S.set.start=+e.target.value;render();save()};
+  $('dout').onchange=e=>{S.set.dout=e.target.checked;save()};
+  $('plist').addEventListener('input',e=>{const i=+e.target.id.slice(1);S.set.names[i]=e.target.value;save()});
+  $('plist').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;S.set.names.splice(+b.dataset.rm,1);render();save()});
+  $('addp').onclick=()=>{if(S.set.names.length<4){S.set.names.push('Spieler '+(S.set.names.length+1));render();save();$('p'+(S.set.names.length-1)).focus()}};
+  $('go').onclick=()=>{newGame();render();save()};
+  $('resume').onclick=()=>{S.view='game';render();save()};
+  $('miss').onclick=()=>dart({...MISS});
+  $('undo').onclick=undo;
+  $('camb').onclick=toggleCam;
+  $('menu').onclick=()=>{if(cam.mode)toggleCam();S.view='setup';render();save()};
+  $('again').onclick=()=>{const st=S.set;st.names=S.g.players.map(p=>p.name);st.names.push(st.names.shift());newGame();render();save()};
+  $('wmenu').onclick=()=>{S.g=null;S.view='setup';render();save()};
+  $('toast').addEventListener('click',e=>{if(e.target.id==='tundo'){undo();cam.ref=null}});
+}
+
+const boot=d=>{
+  S=d&&d.set?d:(load()||def());
+  if(!S.set||!S.set.names||!S.set.names.length)S=def();
+  buildBoard();bind();render();
+};
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>S);
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
+}
+</script>
+</body>
+</html>

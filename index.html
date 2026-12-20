@@ -55,8 +55,48 @@ button:active{transform:scale(.96)}
 #go{font-family:"Cabin Sketch";font-weight:700;font-size:34px;padding:8px 26px;border-color:var(--gold);color:var(--gold);align-self:flex-start;transform:rotate(1deg)}
 .note{color:var(--dim);font-size:18px}
 </style>
+<style>
+#pick,#lobby,#camset{flex:1;padding:12px 20px 24px;display:flex;flex-direction:column;gap:16px;max-width:560px;width:100%;margin:0 auto}
+#pick h1,#lobby h1,#camset h1{font-family:"Cabin Sketch";font-weight:700;font-size:clamp(34px,9vw,50px);line-height:1.05;margin:6px 0 0;transform:rotate(-1.5deg)}
+.dev{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:14px 18px;min-height:84px}
+.dev b{font-family:"Cabin Sketch";font-size:30px;color:var(--gold)}
+.dev span{color:var(--dim);font-size:20px}
+#check{display:flex;flex-direction:column;gap:8px}
+.ck{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border-bottom:2px dashed rgba(242,239,229,.25);padding-bottom:8px}
+.ck>b{font-family:"Cabin Sketch";font-size:34px;color:var(--gold);width:34px;text-align:center}
+.ckt{font-family:"Cabin Sketch";font-size:24px}
+.cks{color:var(--dim);font-size:19px}
+.cks.ok{color:var(--green)}
+.steps{margin:0;padding-left:1.4em;font-size:21px;display:flex;flex-direction:column;gap:4px}
+#probe{color:var(--gold);font-size:22px;min-height:28px}
+.lnk{border:0;padding:0 4px;color:var(--dim);text-decoration:underline;align-self:flex-start}
+</style>
+<section id="pick" hidden>
+<h1>Was ist dieses <span style="color:var(--gold)">Gerät</span>?</h1>
+<button class="dev" data-dev="cam"><b>Kamera-Handy</b><span>hängt an der Scheibe, filmt und zählt</span></button>
+<button class="dev" data-dev="guest"><b>Mitspieler</b><span>eigenes Handy: Punkte sehen und korrigieren</span></button>
+<button class="dev" data-dev="tv"><b>Fernseher</b><span>große Punktetafel für alle</span></button>
+<p class="note">Die Wahl wird auf diesem Gerät gemerkt.</p>
+</section>
+<section id="lobby" hidden>
+<h1 id="lbt"></h1><p id="lbp" style="margin:0"></p>
+<button id="lbgo" style="font-family:'Cabin Sketch';font-weight:700;font-size:30px;align-self:flex-start;border-color:var(--gold);color:var(--gold)"></button>
+<button class="lnk devsw">Gerät wechseln</button>
+</section>
+<section id="camset" hidden>
+<h1>Kamera einrichten</h1>
+<ol class="steps"><li>Handy oben aufstellen: Rückkamera zur Scheibe, Ladekabel dran.</li><li>Mit „Zoom“ so weit heran, dass die Scheibe das Bild fast füllt.</li><li>„Kalibrieren“: 4 Punkte am Double-Rand setzen, Linien prüfen, „Fertig“.</li><li>Probewurf: Der erkannte Treffer erscheint unter dem Bild.</li></ol>
+<div id="camslot"></div>
+<div id="probe"></div>
+<button id="camdone" style="align-self:flex-start;border-color:var(--gold);color:var(--gold)">Fertig</button>
+</section>
 <section id="setup">
 <h1>Heute an der <span>Scheibe</span></h1>
+<div id="check">
+<div class="ck"><b>1</b><div><div class="ckt">Kamera</div><div class="cks" id="ck1s"></div></div><button id="camsetb">Einrichten</button></div>
+<div class="ck"><b>2</b><div><div class="ckt">Raum für Mitspieler &amp; TV</div><div class="cks" id="ck2s"></div></div><button id="pairb">QR zeigen</button></div>
+<div class="ck"><b>3</b><div><div class="ckt">Spiel</div><div class="cks">hier einstellen, dann „Anwerfen!“</div></div><span></span></div>
+</div>
 <div><div class="lbl">Spiel</div>
 <div class="row" id="games">
 <label class="pick"><input type="radio" name="gm" value="x01" id="gmx01"><span>X01</span></label>
@@ -77,9 +117,8 @@ button:active{transform:scale(.96)}
 <div><div class="lbl">Wer wirft?</div><div id="plist"></div>
 <button id="addp" style="margin-top:8px">+ Spieler dazu</button></div>
 <div class="row"><button id="go">Anwerfen!</button><button id="resume" hidden>Weiterspielen</button><button id="statb">Statistik</button></div>
-<div><div class="lbl">Mehrere Geräte</div>
-<div class="row"><button id="pairb">Raum &amp; QR-Code</button><button id="joinb">Mitspielen (QR scannen)</button><button id="tvb">Am Fernseher anzeigen</button></div></div>
-<p class="note">Kamera-Handy: einmal „Raum &amp; QR-Code“ öffnen, danach geht der Raum bei jedem Start von selbst auf. Mitspieler scannen den QR-Code am Fernseher, auf dem Schild oder bei einem Mitspieler.</p>
+<button class="lnk devsw">Gerät wechseln</button>
+
 </section>
 
 <style>
@@ -153,7 +192,7 @@ button:active{transform:scale(.96)}
 <div id="cam" hidden></div>
 </div>
 <nav id="oche">
-<button id="undo">Zurück</button><button id="ginv" hidden>QR</button><button id="camb">Kamera</button><button id="menu">Tafel</button>
+<button id="undo">Zurück</button><button id="ginv" hidden>QR</button><button id="camb">Kamerabild</button><button id="menu">Tafel</button>
 </nav>
 </section>
 
@@ -170,7 +209,7 @@ button:active{transform:scale(.96)}
 <template id="camtpl">
 <canvas id="view" aria-label="Kamerabild der Scheibe"></canvas>
 <div id="cstat">Kamera startet …</div>
-<div class="cbar"><button id="calb">Kalibrieren</button><button id="autob" aria-pressed="false">Auto-Erkennung</button><button id="refb">Neu einlesen</button></div>
+<div class="cbar"><button id="calb">Kalibrieren</button><button id="autob" aria-pressed="false" hidden>Auto-Erkennung</button><button id="refb">Neu einlesen</button></div>
 <div class="cbar"><label id="zl" hidden>Zoom <input type="range" id="zoom"></label><label>Empfindlich <input type="range" id="sens" min="12" max="60" value="28"></label></div>
 </template>
 
@@ -217,7 +256,7 @@ button:active{transform:scale(.96)}
 #gwait{flex:1;display:grid;place-items:center;text-align:center;padding:24px;font-size:26px}
 #gwait b{display:block;font-family:"Cabin Sketch";font-size:40px;color:var(--gold)}
 </style>
-<div id="gwait" hidden><div><b>Verbunden</b>Warte, bis am Kamera-Handy ein Spiel startet …<br><button id="gleave" style="margin-top:18px">Verlassen</button></div></div>
+<div id="gwait" hidden><div><b>Verbunden</b><span id="gwt">Noch kein Spiel gestartet.</span><br><button id="ggo" style="margin-top:14px;font-family:'Cabin Sketch';font-weight:700;font-size:30px;border-color:var(--gold);color:var(--gold)">Anwerfen!</button><br><button id="gleave" style="margin-top:14px">Verlassen</button></div></div>
 <div id="pair" hidden><div id="paper"><p id="ptxt"></p><div id="pcode" class="sk" hidden></div><canvas id="qr" aria-label="QR-Code mit Einladungslink" hidden></canvas><div id="prow" class="row" style="justify-content:center" hidden><button id="printb">QR-Schild drucken</button></div><p id="phelp" hidden></p><div id="jrow" class="row" style="justify-content:center" hidden><input id="jcode" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Raumcode"><button id="jgo">Beitreten</button><button id="scanb">QR scannen</button></div><video id="scanv" playsinline muted hidden></video><button id="pclose">Schließen</button></div></div>
 <style>
 #tvq{position:fixed;right:2vw;bottom:3vh;background:#f4efe1;color:#1f2628;padding:1.2vw;border-radius:4px;display:flex;align-items:center;gap:1.2vw;box-shadow:0 6px 18px rgba(0,0,0,.5);transform:rotate(1.5deg);z-index:4}
@@ -255,7 +294,7 @@ const R={bi:6.35,bo:15.9,ti:99,to:107,di:162,do:170};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MISS={v:0,m:0,n:0,l:'–'};
-let S;
+let S,DEV=null;
 const def=()=>({view:'setup',set:{start:501,dout:true,voice:true,names:['Spieler 1','Spieler 2']},g:null});
 const load=()=>{try{return JSON.parse(localStorage.getItem('kreide')||'null')}catch(e){return null}};
 const net={role:'host',peers:[],host:null,own:null};
@@ -392,20 +431,29 @@ function render(){
   wake();
   const np=net.peers.length,cr=g&&S.view==='game'?g.type==='cricket':(st.game==='cricket');
   const fmt=(cr?'Cricket':st.start+(st.dout?' · Double-Out':''))+((g&&S.view==='game'?g.legsTo:st.legs)>1||(g&&S.view==='game'?g.setsTo:st.sets)>1?` · FT ${g&&S.view==='game'?g.legsTo:st.legs} Legs`+(((g&&S.view==='game')?g.setsTo:st.sets)>1?`/${(g&&S.view==='game')?g.setsTo:st.sets} Sätze`:''):'');
-  $('mode').textContent=fmt+(guest?(S.role==='tv'?' · Fernseher':' · Mitspieler'):net.peer&&net.peer.open?` · Raum ${net.code}${np?' · '+np+' verbunden':''}`:'');
+  const camOn=!guest&&cam.on&&cam.auto&&S.view==='game';
+  $('mode').textContent=fmt+(camOn?' · Kamera zählt':'')+(guest?(S.role==='tv'?' · Fernseher':' · Mitspieler'):net.peer&&net.peer.open?` · Raum ${net.code}${np?' · '+np+' verbunden':''}`:'');
+  const lob=!guest&&DEV!=='cam';
+  $('pick').hidden=!(lob&&!DEV);$('lobby').hidden=!(lob&&DEV);
   $('gwait').hidden=!(guest&&S.view!=='game');
-  if(guest&&S.view!=='game'){$('setup').hidden=true;$('game').hidden=true;$('stats').hidden=true;$('win').hidden=true;return}
-  $('setup').hidden=S.view!=='setup';$('game').hidden=S.view!=='game';$('stats').hidden=S.view!=='stats';
+  if(lob||(guest&&S.view!=='game')){for(const id of['setup','game','stats','camset','win'])$(id).hidden=true;
+    if(lob&&DEV){const tv=DEV==='tv';$('lbt').textContent=tv?'Fernseher':'Mitspielen';$('lbp').textContent=tv?'Gib den Raumcode ein. Er steht am Kamera-Handy auf der Tafel unter „Raum“.':'Scanne den QR-Code am Fernseher, auf dem Schild oder auf dem Handy eines Mitspielers.';$('lbgo').textContent=tv?'Code eingeben':'QR scannen'}
+    if(guest){$('ggo').hidden=S.role!=='guest';$('gwt').textContent='Am Kamera-Handy ist eingestellt: '+fmt+'. Wer drückt „Anwerfen!“?';if(S.role==='tv')$('gwt').textContent='Warte auf Spielstart …'}
+    $('mode').textContent=lob?'Dart-Zähler':$('mode').textContent;return}
+  $('setup').hidden=S.view!=='setup';$('game').hidden=S.view!=='game';$('stats').hidden=S.view!=='stats';$('camset').hidden=S.view!=='camset';
   $('win').hidden=!(S.view==='game'&&g&&g.winner!=null);
   $('camb').hidden=guest;$('ginv').hidden=S.role!=='guest';$('menu').textContent=guest?'Verlassen':'Tafel';
-  $('again').hidden=$('wmenu').hidden=guest;
+  $('again').hidden=S.role==='tv';$('wmenu').hidden=guest;
   if(S.view==='stats'){renderStats();return}
+  if(S.view==='camset')return;
   if(S.view==='setup'){
     $('gm'+(st.game||'x01')).checked=true;$('x01opt').hidden=st.game==='cricket';
     $('st'+st.start).checked=true;$('dout').checked=st.dout;$('voice').checked=!!st.voice;
     $('lg'+(st.legs||1)).checked=true;$('sts'+(st.sets||1)).checked=true;
     $('plist').innerHTML=st.names.map((n,i)=>`<div class="pl"><input id="p${i}" value="${esc(n)}" aria-label="Name Spieler ${i+1}" maxlength="14">${st.names.length>1?`<button data-rm="${i}" aria-label="Spieler ${i+1} entfernen">×</button>`:''}</div>`).join('');
     $('addp').hidden=st.names.length>=4;$('resume').hidden=!(g&&g.winner==null);
+    const c1=$('ck1s');c1.textContent=cam.cal?'eingerichtet ✓ – startet im Spiel von selbst':'noch nicht eingerichtet – ohne Kamera zählt ihr per Tastatur';c1.classList.toggle('ok',!!cam.cal);$('camsetb').textContent=cam.cal?'Ändern':'Einrichten';
+    const op=net.peer&&net.peer.open,c2=$('ck2s');c2.textContent=op?`Raum ${net.code} offen ✓`+(np?` · ${np} verbunden`:' · noch niemand verbunden'):'wird geöffnet …';c2.classList.toggle('ok',!!op);
     return;
   }
   const n=g.players.length,multi=g.legsTo>1||g.setsTo>1;
@@ -501,16 +549,18 @@ async function camOpen(){
     cam.stream=s;cam.video=document.createElement('video');cam.video.playsInline=true;cam.video.muted=true;cam.video.srcObject=s;await cam.video.play();
     const tr=s.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};
     if(cp.zoom){const z=$('zoom');z.min=cp.zoom.min;z.max=cp.zoom.max;z.step=cp.zoom.step||0.1;z.value=tr.getSettings().zoom||cp.zoom.min;$('zl').hidden=false;z.oninput=()=>tr.applyConstraints({advanced:[{zoom:+z.value}]}).catch(()=>{})}
-    cam.on=true;cstat(cam.H?'Bereit – Auto-Erkennung einschalten oder Treffer im Bild antippen':'Erst kalibrieren: 4 Punkte am Double-Ring');
+    cam.on=true;cam.auto=!!cam.H;cam.ref=null;cstat(cam.H?'Bereit – wirf!':'Erst kalibrieren: 4 Punkte am Double-Ring');
     requestAnimationFrame(loop);
   }catch(e){cstat('Kamera nicht verfügbar ('+(e.name||'Fehler')+'). In der Claude-Vorschau ist sie gesperrt.')}
 }
 function camStop(){if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());cam.on=false;cam.stream=null}
 
 function loop(t){
-  if(!cam.on||!cam.mode)return;
+  if(!cam.on)return;
   requestAnimationFrame(loop);
   const v=cam.video;if(!v||v.readyState<2)return;
+  const vis=S.view==='camset'||(S.view==='game'&&cam.mode);
+  if(!vis){if(cam.auto&&cam.H&&t-cam.lt>110){cam.lt=t;detect(t)}return}
   const c=$('view'),w=Math.min(v.videoWidth,1280),h=Math.round(w*v.videoHeight/v.videoWidth);
   if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   const x=c.getContext('2d');x.drawImage(v,0,0,w,h);
@@ -597,6 +647,7 @@ function evaluate(g){
   const[bx,by]=ap(cam.H,best[0],best[1]),h=hit(bx,by);
   if(h.v||Math.hypot(bx,by)<200){h.x=bx;h.y=by}
   cam.lastPt=best;cam.ref=g;
+  if(S.view==='camset'){$('probe').textContent='Probewurf erkannt: '+h.l+' – stimmt das? Dann „Fertig“.';cstat('Bereit – nächster Probewurf');return}
   dart(h);toast('Erkannt: '+h.l,true);cstat('Bereit – wirf!');
 }
 
@@ -622,7 +673,7 @@ function bindCam(){
   $('calb').onclick=()=>{
     const b=$('calb');
     if(cam.calPts){
-      if(cam.calPts.length==4){const v=cam.video;setCal(cam.calPts,v&&v.videoWidth?v.videoWidth/v.videoHeight:0);try{localStorage.setItem('kreide-cal',JSON.stringify(cam.cal))}catch(er){}cstat('Kalibriert – jetzt Auto-Erkennung einschalten')}
+      if(cam.calPts.length==4){const v=cam.video;setCal(cam.calPts,v&&v.videoWidth?v.videoWidth/v.videoHeight:0);try{localStorage.setItem('kreide-cal',JSON.stringify(cam.cal))}catch(er){}cam.auto=true;cam.ref=null;cstat('Kalibriert – jetzt einen Probewurf');render()}
       else cstat(cam.H?'Kalibrierung abgebrochen':'Erst kalibrieren');
       cam.calPts=null;cam.calTmp=null;b.textContent='Kalibrieren';return;
     }
@@ -635,19 +686,31 @@ function bindCam(){
   $('sens').oninput=e=>cam.thr=72-(+e.target.value);
 }
 
+function placeCam(slot){const c=$('cam'),t=$(slot);if(c.parentNode!==t)t.append(c)}
+function camBar(){const set=S.view==='camset';const cb=$('calb');if(cb)cb.hidden=!set}
 function toggleCam(){
-  cam.mode=!cam.mode;$('pad').hidden=cam.mode;$('cam').hidden=!cam.mode;$('camb').textContent=cam.mode?'Scheibe':'Kamera';wake();
-  if(cam.mode){camOpen().then(()=>{if(cam.on)requestAnimationFrame(loop)})}else{camStop();cam.auto=false;const a=$('autob');if(a)a.setAttribute('aria-pressed','false')}
+  cam.mode=!cam.mode;placeCam('stage');$('pad').hidden=cam.mode;$('cam').hidden=!cam.mode;$('camb').textContent=cam.mode?'Tastatur':'Kamerabild';wake();
+  if(cam.mode&&!cam.on)camOpen().then(camBar);else camBar();
+}
+function openCamset(){S.view='camset';$('probe').textContent='';render();placeCam('camslot');$('cam').hidden=false;camOpen().then(camBar);camBar();wake()}
+function leaveCam(){cam.mode=false;camStop();$('pad').hidden=false;$('cam').hidden=true;$('camb').textContent='Kamerabild'}
+function startPlay(){S.view='game';render();save();placeCam('stage');$('cam').hidden=!cam.mode;$('pad').hidden=cam.mode;if(cam.cal)camOpen().then(()=>{camBar();render()})}
+function doAgain(){const st=S.set;st.names=S.g.players.map(p=>p.name);st.names.push(st.names.shift());newGame();startPlay()}
+function setDev(d){
+  DEV=d;lsSet('kreide-dev',d);
+  if(d==='cam'){S.view='setup';hostStart(()=>render())}
+  render();
+  if(d==='guest')openJoin('guest');else if(d==='tv')openJoin('tv');
 }
 
 let wl=null;
 async function wake(){
-  const need=document.visibilityState==='visible'&&(S.view==='game'||cam.mode);
+  const need=document.visibilityState==='visible'&&(S.view==='game'||S.view==='camset');
   if(!need){if(wl){wl.release().catch(()=>{});wl=null}return}
   if(wl||!('wakeLock' in navigator))return;
   try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null;setTimeout(wake,500)})}catch(e){wl=null}
 }
-document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible'&&cam.mode&&!cam.on)camOpen()});
+document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible'&&!cam.on&&!remote()&&(S.view==='camset'||(S.view==='game'&&(cam.cal||cam.mode))))camOpen().then(camBar)});
 
 function drawQR(text,id){
   const q=qrcode(0,'M');q.addData(text);q.make();
@@ -696,7 +759,7 @@ function hostStart(cb){
   peer.on('open',()=>{const f=net.wait;net.wait=null;f&&f();render()});
   peer.on('connection',c=>{
     c.on('open',()=>{net.peers.push(c);sendState(c);toast((c.metadata&&c.metadata.role==='tv'?'Fernseher':'Mitspieler')+' verbunden');render()});
-    c.on('data',m=>{if(!m||typeof m!=='object')return;if(m.t==='dart'&&m.h)dart(m.h);else if(m.t==='undo')undo()});
+    c.on('data',m=>{if(!m||typeof m!=='object')return;if(m.t==='dart'&&m.h)dart(m.h);else if(m.t==='undo')undo();else if(m.t==='go'){if(!(S.view==='game'&&S.g&&S.g.winner==null)){if(S.view==='camset')leaveCam();newGame();startPlay()}}else if(m.t==='again'){if(S.g&&S.g.winner!=null)doAgain()}});
     const drop=()=>{net.peers=net.peers.filter(p=>p!==c);render()};c.on('close',drop);c.on('error',drop);
   });
   peer.on('disconnected',()=>setTimeout(()=>{if(!peer.destroyed&&peer.disconnected)peer.reconnect()},2000));
@@ -757,7 +820,13 @@ function padMod(){$('pad').dataset.mod=mod;$('pad').querySelectorAll('[data-m]')
 function say(t,lvl){if(!S.set.voice||remote()||!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';const v=speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith('de'));if(v)u.voice=v;lvl=lvl||0;u.pitch=[1,1.08,1.18,1.3][lvl];u.rate=[1.02,.95,.88,.8][lvl];u.volume=1;speechSynthesis.speak(u)}catch(e){}}
 function call(t,lvl){if(lvl>=2&&S.set.voice&&!remote()){const pre=lvl===3&&/Hundertachtzig/.test(t)?['Ohhh … ','Jaaa! ',''][Math.floor(Math.random()*3)]:'';t=pre+t}say(t,lvl)}
 function bind(){
-  $('pairb').onclick=openInvite;$('joinb').onclick=()=>openJoin('guest');$('tvb').onclick=()=>openJoin('tv');$('pclose').onclick=closePaper;
+  $('pairb').onclick=openInvite;$('pclose').onclick=closePaper;
+  $('pick').addEventListener('click',e=>{const b=e.target.closest('[data-dev]');if(b)setDev(b.dataset.dev)});
+  $('lbgo').onclick=()=>openJoin(DEV==='tv'?'tv':'guest');
+  document.querySelectorAll('.devsw').forEach(b=>b.onclick=()=>{leaveRemote();leaveCam();DEV=null;lsSet('kreide-dev',null);S.view='setup';render()});
+  $('camsetb').onclick=openCamset;
+  $('camdone').onclick=()=>{leaveCam();S.view='setup';render();save()};
+  $('ggo').onclick=()=>toHost({t:'go'});
   $('printb').onclick=printSheet;$('ginv').onclick=guestInvite;
   $('jcode').addEventListener('keydown',e=>{if(e.key==='Enter')$('jgo').click()});
   $('gleave').onclick=()=>leaveRemote();
@@ -781,13 +850,13 @@ function bind(){
   $('plist').addEventListener('input',e=>{const i=+e.target.id.slice(1);S.set.names[i]=e.target.value;save()});
   $('plist').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;S.set.names.splice(+b.dataset.rm,1);render();save()});
   $('addp').onclick=()=>{if(S.set.names.length<4){S.set.names.push('Spieler '+(S.set.names.length+1));render();save();$('p'+(S.set.names.length-1)).focus()}};
-  $('go').onclick=()=>{newGame();render();save()};
-  $('resume').onclick=()=>{S.view='game';render();save()};
+  $('go').onclick=()=>{newGame();startPlay()};
+  $('resume').onclick=()=>startPlay();
   $('undo').onclick=undo;
   $('camb').onclick=toggleCam;
-  $('menu').onclick=()=>{if(remote()){leaveRemote();return}if(cam.mode)toggleCam();S.view='setup';render();save()};
-  $('again').onclick=()=>{const st=S.set;st.names=S.g.players.map(p=>p.name);st.names.push(st.names.shift());newGame();render();save()};
-  $('wmenu').onclick=()=>{S.g=null;S.view='setup';render();save()};
+  $('menu').onclick=()=>{if(remote()){leaveRemote();return}leaveCam();S.view='setup';render();save()};
+  $('again').onclick=()=>{if(remote()){toHost({t:'again'});return}doAgain()};
+  $('wmenu').onclick=()=>{leaveCam();S.g=null;S.view='setup';render();save()};
   $('toast').addEventListener('click',e=>{if(e.target.id==='tundo'){undo();cam.ref=null}});
 }
 
@@ -796,13 +865,16 @@ const boot=d=>{
   if(!S.set||!S.set.names||!S.set.names.length)S=def();
   if(S.set.voice===undefined)S.set.voice=true;
   S.set.game=S.set.game||'x01';S.set.legs=S.set.legs||1;S.set.sets=S.set.sets||1;
-  if(S.view==='stats')S.view='setup';
+  if(S.view==='stats'||S.view==='camset')S.view='setup';
+  DEV=lsGet('kreide-dev');
+  if(!DEV&&lsGet('kreide-room'))DEV='cam';else if(!DEV&&lsGet('kreide-tv-room'))DEV='tv';
+  if(DEV)lsSet('kreide-dev',DEV);
   if(S.g&&!S.g.type)S.g=null;
   buildPad();bind();render();
   const hm=/^#(join|tv)-([A-Za-z0-9]{4})$/.exec(location.hash);
-  if(hm){history.replaceState(null,'',location.pathname+location.search);join(hm[2],hm[1]==='tv'?'tv':'guest')}
-  else if(lsGet('kreide-tv-room')&&!lsGet('kreide-room'))join(lsGet('kreide-tv-room'),'tv');
-  else if(lsGet('kreide-room'))hostStart();
+  if(hm){history.replaceState(null,'',location.pathname+location.search);DEV=hm[1]==='tv'?'tv':'guest';lsSet('kreide-dev',DEV);render();join(hm[2],DEV)}
+  else if(DEV==='tv'&&lsGet('kreide-tv-room'))join(lsGet('kreide-tv-room'),'tv');
+  else if(DEV==='cam'){hostStart(()=>render());if(S.view==='game'&&S.g&&S.g.winner==null)startPlay()}
 };
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>S);
